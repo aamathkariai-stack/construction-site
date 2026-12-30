@@ -1,0 +1,149 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  DIRECTOR
+  MARKETING
+  SALES
+  ARCHITECT
+  PROJECT_MANAGER
+  SITE_ENGINEER
+  PROCUREMENT
+  FINANCE
+  HR
+  QUALITY
+  SAFETY
+  CUSTOMER
+}
+
+enum PublishingStatus {
+  DRAFT
+  UNDER_REVIEW
+  APPROVED_PUBLISHED
+  ARCHIVED
+}
+
+enum VisibilityLevel {
+  PUBLIC
+  CUSTOMER_ONLY
+  INTERNAL_ONLY
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(CUSTOMER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Project {
+  id               String             @id @default(uuid())
+  projectCode      String             @unique
+  name             String
+  category         String
+  location         String
+  clientName       String
+  leadArchitect    String
+  description      String             @db.Text
+  specs            Json
+  status           String
+  progressPercent  Int                @default(0)
+  budget           Decimal            @db.Decimal(15, 2)
+  startDate        DateTime
+  completionDate   DateTime?
+  publishingStatus PublishingStatus   @default(DRAFT)
+  visibility       VisibilityLevel    @default(INTERNAL_ONLY)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  milestones       ProjectMilestone[]
+  assets           ProjectAsset[]
+  enquiries        Enquiry[]
+  wbsActivities    WbsActivity[]
+  invoices         ClientInvoice[]
+  serviceRequests  ServiceRequest[]
+}
+
+model ProjectMilestone {
+  id         String    @id @default(uuid())
+  projectId  String
+  project    Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title      String
+  targetDate DateTime
+  actualDate DateTime?
+  status     String
+  orderIndex Int
+}
+
+model ProjectAsset {
+  id           String   @id @default(uuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  assetName    String
+  assetType    String
+  s3Url        String
+  isOptimized  Boolean  @default(false)
+  optimizedUrl String?
+  createdAt    DateTime @default(now())
+}
+
+model Enquiry {
+  id          String   @id @default(uuid())
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  name        String
+  phone       String
+  email       String
+  company     String?
+  enquiryType String
+  message     String   @db.Text
+  status      String   @default("NEW")
+  createdAt   DateTime @default(now())
+}
+
+model WbsActivity {
+  id             String   @id @default(uuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  wbsCode        String
+  name           String
+  startDate      DateTime
+  endDate        DateTime
+  progressPct    Int      @default(0)
+  isCriticalPath Boolean  @default(false)
+}
+
+model ClientInvoice {
+  id             String   @id @default(uuid())
+  invoiceNo      String   @unique
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id])
+  milestoneTitle String
+  amount         Decimal  @db.Decimal(15, 2)
+  gstAmount      Decimal  @db.Decimal(15, 2)
+  totalAmount    Decimal  @db.Decimal(15, 2)
+  dueDate        DateTime
+  status         String   @default("ISSUED")
+}
+
+model ServiceRequest {
+  id          String   @id @default(uuid())
+  ticketNo    String   @unique
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  title       String
+  description String   @db.Text
+  status      String   @default("OPEN")
+  createdAt   DateTime @default(now())
+}
